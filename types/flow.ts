@@ -8,6 +8,7 @@ export interface Flow {
   nodes: FlowNode[];
   edges: FlowEdge[];
   environment: Record<string, string>;
+  globalHeaders?: Record<string, ValueSource>;
 }
 
 export type FlowNodeType = "http" | "transform";
@@ -15,6 +16,7 @@ export type FlowNodeType = "http" | "transform";
 export interface FlowNode {
   id: string;
   type: FlowNodeType;
+  label?: string;
   position?: {
     x: number;
     y: number;
@@ -31,9 +33,10 @@ export interface FlowEdge {
 export interface HttpNodeConfig {
   method: string;
   url: string;
+  pathParams: Record<string, ValueSource>;
   headers: Record<string, ValueSource>;
   query: Record<string, ValueSource>;
-  body: Record<string, ValueSource>;
+  body: ValueSource;
 }
 
 export interface TransformConfig {
@@ -59,7 +62,13 @@ export interface ParsedEndpoint {
   method: string;
   path: string;
   summary?: string;
+  baseUrl?: string;
   bodySchema?: unknown;
+  pathParams: Array<{
+    name: string;
+    required: boolean;
+    schema?: unknown;
+  }>;
   queryParams: Array<{
     name: string;
     required: boolean;
@@ -71,4 +80,3 @@ export interface ParsedEndpoint {
     schema?: unknown;
   }>;
 }
-

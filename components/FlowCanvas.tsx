@@ -3,6 +3,8 @@
 import React, { useCallback, useEffect } from "react";
 import ReactFlow, {
   addEdge,
+  applyEdgeChanges,
+  applyNodeChanges,
   Background,
   Controls,
   MiniMap,
@@ -27,6 +29,8 @@ type Props = {
   flowNodes: FlowNode[];
   edges: Edge[];
   onEdgesChangeExternal: (edges: Edge[]) => void;
+  onDeleteNode?: (nodeId: string) => void;
+  onNodePositionChange?: (nodeId: string, position: { x: number; y: number }) => void;
   executionContext?: ExecutionContext | null;
   onSelectNode: (nodeId: string) => void;
 };
@@ -34,7 +38,8 @@ type Props = {
 function toReactFlowNodes(
   flowNodes: FlowNode[],
   executionContext?: ExecutionContext | null,
-  onSelectNode?: (nodeId: string) => void
+  onSelectNode?: (nodeId: string) => void,
+  onDeleteNode?: (nodeId: string) => void
 ): Node[] {
   return flowNodes.map((n) => ({
     id: n.id,
@@ -43,13 +48,14 @@ function toReactFlowNodes(
     data:
       n.type === "http"
         ? {
-            label: n.id,
-            method: (n.config as any).method,
-            url: (n.config as any).url,
-            nodeId: n.id,
-            executionContext,
-            onSelect: onSelectNode,
-          }
+          label: n.id,
+          method: (n.config as any).method,
+          url: (n.config as any).url,
+          nodeId: n.id,
+          executionContext,
+          onSelect: onSelectNode,
+          onDelete: onDeleteNode,
+        }
         : { label: n.id },
   }));
 }
@@ -58,6 +64,8 @@ export function FlowCanvas({
   flowNodes,
   edges,
   onEdgesChangeExternal,
+  onDeleteNode,
+  onNodePositionChange,
   executionContext,
   onSelectNode,
 }: Props) {
@@ -66,8 +74,8 @@ export function FlowCanvas({
 
   // Synchronise les FlowNodes venant du parent vers les nodes React Flow
   useEffect(() => {
-    setRfNodes(toReactFlowNodes(flowNodes, executionContext, onSelectNode));
-  }, [flowNodes, executionContext, onSelectNode, setRfNodes]);
+    setRfNodes(toReactFlowNodes(flowNodes, executionContext, onSelectNode, onDeleteNode));
+  }, [flowNodes, executionContext, onSelectNode, onDeleteNode, setRfNodes]);
 
   // Synchronise les edges venant du parent
   useEffect(() => {
@@ -85,20 +93,32 @@ export function FlowCanvas({
 
   const handleNodesChange = useCallback(
     (changes: NodeChange[]) => {
-      onNodesChange(changes);
+      setRfNodes((nds) => {
+        const next = applyNodeChanges(changes, nds);
+
+        if (onNodePositionChange) {
+          changes.forEach(c => {
+            if (c.type === 'position' && c.position) {
+              onNodePositionChange(c.id, c.position);
+            }
+          });
+        }
+
+        return next;
+      });
     },
-    [onNodesChange]
+    [setRfNodes, onNodePositionChange]
   );
 
   const handleEdgesChange = useCallback(
     (changes: EdgeChange[]) => {
       setRfEdges((eds) => {
-        const next = onEdgesChange(changes, eds);
+        const next = applyEdgeChanges(changes, eds);
         onEdgesChangeExternal(next);
         return next;
       });
     },
-    [onEdgesChange, onEdgesChangeExternal, setRfEdges]
+    [onEdgesChangeExternal, setRfEdges]
   );
 
   return (

@@ -1,7 +1,7 @@
 "use client";
 
 import type { ExecutionContext } from "@/types/flow";
-import type { NodeProps } from "reactflow";
+import { Handle, Position, type NodeProps } from "reactflow";
 import { memo } from "react";
 
 type HttpNodeData = {
@@ -11,6 +11,17 @@ type HttpNodeData = {
   nodeId: string;
   executionContext?: ExecutionContext | null;
   onSelect?: (nodeId: string) => void;
+  onDelete?: (nodeId: string) => void;
+};
+
+const METHOD_COLORS: Record<string, string> = {
+  GET: "bg-blue-600",
+  POST: "bg-emerald-600",
+  PUT: "bg-amber-600",
+  PATCH: "bg-orange-600",
+  DELETE: "bg-red-600",
+  HEAD: "bg-zinc-500",
+  OPTIONS: "bg-violet-600",
 };
 
 function getStatus(
@@ -25,40 +36,87 @@ function getStatus(
   return "error";
 }
 
-function statusClasses(status: ReturnType<typeof getStatus>) {
+function statusRing(status: ReturnType<typeof getStatus>) {
   switch (status) {
     case "success":
-      return "border-emerald-500 bg-emerald-50 text-emerald-900";
+      return "ring-2 ring-emerald-400";
     case "error":
-      return "border-red-500 bg-red-50 text-red-900";
+      return "ring-2 ring-red-400";
     case "running":
-      return "border-blue-500 bg-blue-50 text-blue-900";
+      return "ring-2 ring-blue-400 animate-pulse";
     default:
-      return "border-zinc-300 bg-white text-zinc-900";
+      return "ring-1 ring-zinc-200";
+  }
+}
+
+function statusDot(status: ReturnType<typeof getStatus>) {
+  switch (status) {
+    case "success":
+      return "bg-emerald-500";
+    case "error":
+      return "bg-red-500";
+    case "running":
+      return "bg-blue-400 animate-pulse";
+    default:
+      return "bg-zinc-300";
   }
 }
 
 function HttpNodeComponent({ data }: NodeProps<HttpNodeData>) {
   const status = getStatus(data.nodeId, data.executionContext);
+  const methodColor = METHOD_COLORS[data.method?.toUpperCase()] ?? "bg-zinc-700";
 
   return (
-    <button
-      type="button"
+    <div
+      role="button"
+      tabIndex={0}
       onClick={() => data.onSelect?.(data.nodeId)}
-      className={`rounded-lg border px-3 py-2 text-left shadow-sm transition-colors ${statusClasses(
-        status
-      )}`}
+      onKeyDown={(e) => e.key === "Enter" && data.onSelect?.(data.nodeId)}
+      className={`relative min-w-[180px] max-w-[260px] cursor-pointer select-none rounded-xl bg-white px-3 py-2.5 shadow-md transition-all ${statusRing(status)}`}
     >
-      <div className="flex items-center justify-between gap-2">
-        <span className="rounded bg-zinc-900 px-2 py-0.5 text-xs font-semibold uppercase text-white">
+      {/* Handle d'entrée — côté gauche */}
+      <Handle
+        type="target"
+        position={Position.Left}
+        className="!h-3 !w-3 !border-2 !border-white !bg-zinc-400"
+      />
+
+      {/* Contenu */}
+      <div className="flex items-center gap-2">
+        <span
+          className={`shrink-0 rounded-md px-2 py-0.5 text-[10px] font-bold uppercase tracking-wide text-white ${methodColor}`}
+        >
           {data.method}
         </span>
-        <span className="text-xs capitalize">{status}</span>
+        {/* Indicateur de statut */}
+        <span className={`ml-auto h-2 w-2 shrink-0 rounded-full ${statusDot(status)}`} />
+        <button
+          type="button"
+          onClick={(e) => {
+            e.stopPropagation();
+            data.onDelete?.(data.nodeId);
+          }}
+          className="ml-1 flex h-5 w-5 items-center justify-center rounded bg-zinc-100/50 text-zinc-500 hover:bg-red-100 hover:text-red-500"
+          title="Supprimer ce nœud"
+        >
+          ✕
+        </button>
       </div>
-      <div className="mt-1 text-xs font-mono break-all">{data.url}</div>
-    </button>
+      <div className="mt-1.5 truncate font-mono text-[11px] text-zinc-700">
+        {data.url}
+      </div>
+      {status !== "idle" && (
+        <div className="mt-0.5 text-[10px] capitalize text-zinc-400">{status}</div>
+      )}
+
+      {/* Handle de sortie — côté droit */}
+      <Handle
+        type="source"
+        position={Position.Right}
+        className="!h-3 !w-3 !border-2 !border-white !bg-zinc-700"
+      />
+    </div>
   );
 }
 
 export const HttpNode = memo(HttpNodeComponent);
-
